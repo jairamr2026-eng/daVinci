@@ -2744,11 +2744,10 @@ built. If it is added later:
 ## D106 — Mouse modes travel with each client frame
 
 **Proposed for contract review.**
-- Append `mouse_tracking_mode` and `mouse_sgr_enabled` as `uint32_t` fields at byte offsets 160 and 164 in `davinci_frame`. The existing 160-byte prefix is unchanged, the full frame is 168 bytes, and `DAVINCI_CLIENT_ABI_VERSION` stays 1. Existing consumers can ignore the tail; new consumers check `frame->size` before reading it.
-- Tracking reports the most capable active mode: 0 none, 1 X10 (DECSET 9), 2 normal (1000), 3 button (1002), or 4 any (1003). SGR 1006 is a separate 0/1 value.
-- The client samples both values from its terminal mirror while holding the same lock used to acquire the immutable render frame. The pane derives its mouse and pointer state from that frame, not from stale local controller state. Per issue #339, either a tracking mode or SGR 1006 selects the arrow pointer.
-- Terminal output is untrusted and interpreted only by libghostty-vt. The mirror reports state; only the daemon encodes mouse input or performs terminal side effects. This changes no socket messages, retries, or ordering rules.
+- Append `mouse_tracking_mode` and `mouse_sgr_enabled` as `uint32_t` fields to `davinci_frame` at byte offsets 160 and 164. This preserves the existing 160-byte prefix and makes the full frame 168 bytes. `DAVINCI_CLIENT_ABI_VERSION` remains 1; consumers must check `frame->size` before reading either appended field.
+- `mouse_tracking_mode` reports the most capable active mode: 0 none, 1 X10 (DECSET 9), 2 normal (1000), 3 button (1002), or 4 any (1003). `mouse_sgr_enabled` independently reports SGR 1006 as 0 or 1.
+- The client frame exposes the terminal mirror's mode state alongside the render snapshot. Terminal output remains untrusted and is interpreted by libghostty-vt. The mirror reports state; only the daemon encodes mouse input or performs terminal side effects. This contract adds no socket messages and changes no retry or ordering rules.
 
-**Reason.** The pane needs mode state from the mirror that follows terminal output, including mode changes when screen content is otherwise unchanged.
+**Reason.** Clients need a coherent, size-checked way to read the terminal's active mouse modes with a frame, including mode changes that do not alter rendered cells.
 
-**Revisit** if the client ABI versioning policy changes or pointer behavior is revised.
+**Revisit** if the client ABI versioning policy changes or libghostty-vt's mouse mode reporting changes.
